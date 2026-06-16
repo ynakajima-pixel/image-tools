@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一括保存機能付き・画像720px一括変換ツール</title>
+<style>
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    background-color: #f4f7f6;
+    color: #333;
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .device-box {
+    background: #ffffff;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  }
+  h2 {
+    margin-top: 0;
+    color: #444;
+  }
+  .input-area {
+    margin: 20px 0;
+    padding: 20px;
+    border: 2px dashed #ccc;
+    border-radius: 8px;
+    background: #fafafa;
+  }
+  input[type="file"] {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .btn {
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    font-size: 18px;
+    font-weight: bold;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: background 0.3s;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 10px;
+  }
+  .btn-primary {
+    background-color: #007bff;
+  }
+  .btn-primary:hover {
+    background-color: #0056b3;
+  }
+  .btn-success {
+    background-color: #28a745;
+  }
+  .btn-success:hover {
+    background-color: #218838;
+  }
+  #zip-area {
+    background-color: #e2f0d9;
+    padding: 20px;
+    border-radius: 8px;
+    margin: 20px 0;
+    border: 1px solid #bcd8a7;
+  }
+  #result-container {
+    margin-top: 30px;
+    display: none;
+    text-align: left;
+  }
+  .result-item {
+    background: #fdfdfd;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    margin-top: 15px;
+  }
+  .download-btn {
+    display: inline-block;
+    background-color: #6c757d;
+    color: white;
+    text-decoration: none;
+    padding: 8px 20px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 50px;
+    margin-top: 10px;
+    transition: background 0.3s;
+  }
+  .download-btn:hover {
+    background-color: #5a6268;
+  }
+  .file-name {
+    font-size: 14px;
+    color: #555;
+    margin-bottom: 10px;
+    font-weight: bold;
+  }
+  .alert-text {
+    font-size: 13px;
+    color: #c00000;
+    margin-top: 8px;
+    font-weight: bold;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+  <div class="device-box">
+    <h2>画像720px【一括変換＆まとめて保存】装置</h2>
+    <p>複数画像を選択し、ボタンひとつでまとめて保存できるようになりました！</p>
+
+    <div class="input-area">
+      <input type="file" id="uploadInput" accept="image/*" multiple>
+    </div>
+
+    <button class="btn btn-primary" onclick="resizeImages()">① まとめて720pxに変換</button>
+
+    <div id="zip-area" style="display: none;">
+      <button class="btn btn-success" onclick="downloadAll()">② 変換した画像をすべてまとめて保存</button>
+      <div class="alert-text">
+        ⚠️【重要】初めて使うときは、ブラウザの画面上に「複数ファイルの自動ダウンロードを許可しますか？」と表示されます。必ず「許可」を押してください。
+      </div>
+    </div>
+
+    <div id="result-container">
+      <h3 style="color: #28a745; text-align: center;">✅ 変換完了リスト</h3>
+      <div id="result-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let convertedFiles = [];
+
+    function resizeImages() {
+      const fileInput = document.getElementById('uploadInput');
+      const files = fileInput.files;
+      const resultContainer = document.getElementById('result-container');
+      const resultList = document.getElementById('result-list');
+      const zipArea = document.getElementById('zip-area');
+      
+      if (files.length === 0) {
+        alert('まずは変換したい画像ファイルを選択してください。');
+        return;
+      }
+
+      // 画面の初期化
+      resultList.innerHTML = '';
+      zipArea.style.display = 'none';
+      convertedFiles = []; 
+      
+      let processedCount = 0;
+      let validFileCount = 0;
+
+      // 安全装置：画像ファイルだけをカウント（動かなくなる原因を排除）
+      Array.from(files).forEach(file => {
+        if (file.type.startsWith('image/')) {
+          validFileCount++;
+        }
+      });
+
+      if (validFileCount === 0) {
+        alert('選択されたファイルの中に画像（jpg, pngなど）が見つかりませんでした。画像ファイルのみを選択してください。');
+        return;
+      }
+
+      resultContainer.style.display = 'block';
+
+      Array.from(files).forEach((file) => {
+        if (!file.type.startsWith('image/')) {
+          return; // 画像以外のファイルは完全に無視してフリーズを防ぐ
+        }
+
+        const reader = new FileReader();
+        
+        reader.onload = function(event) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const targetWidth = 720;
+            const scale = targetWidth / img.width;
+            const targetHeight = img.height * scale;
+
+            canvas.width = targetWidth;
+            canvas.height = targetHeight;
+
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+            // 高画質JPEGとして書き出し
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            
+            const originalName = file.name;
+            const newFileName = originalName.replace(/\.[^/.]+$/, "") + "_720px.jpg";
+
+            // 「まとめて保存用」のリストにデータを追加
+            convertedFiles.push({ dataUrl: dataUrl, fileName: newFileName });
+
+            // 画面表示用のアイテム作成
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'result-item';
+
+            const nameLabel = document.createElement('div');
+            nameLabel.className = 'file-name';
+            nameLabel.innerText = `ファイル名: ${originalName}`;
+
+            const downloadBtn = document.createElement('a');
+            downloadBtn.className = 'download-btn';
+            downloadBtn.href = dataUrl;
+            downloadBtn.download = newFileName;
+            downloadBtn.innerText = 'この画像だけ保存';
+
+            const previewImg = document.createElement('img');
+            previewImg.src = dataUrl;
+
+            itemDiv.appendChild(nameLabel);
+            itemDiv.appendChild(downloadBtn);
+            itemDiv.appendChild(previewImg);
+            resultList.appendChild(itemDiv);
+
+            processedCount++;
+            // すべての画像の処理が安全に終わったら一括保存ボタンを表示
+            if (processedCount === validFileCount) {
+              zipArea.style.display = 'block';
+            }
+          };
+          
+          img.onerror = function() {
+            processedCount++;
+            if (processedCount === validFileCount) {
+              zipArea.style.display = 'block';
+            }
+          };
+
+          img.src = event.target.result;
+        };
+        
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function downloadAll() {
+      if (convertedFiles.length === 0) return;
+      
+      // 連続ダウンロード（ブラウザのセキュリティブロックを回避するため0.25秒ずつずらして実行）
+      convertedFiles.forEach((file, index) => {
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = file.dataUrl;
+          a.download = file.fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }, index * 250);
+      });
+    }
+  </script>
+
+</body>
+</html>
